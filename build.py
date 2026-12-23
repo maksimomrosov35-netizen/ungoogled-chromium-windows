@@ -110,6 +110,43 @@ def _make_tmp_paths():
         tmp_path.mkdir()
 
 
+# Files changed by patches/multiprofile
+_FINGERPRINT_FILES = (
+    'components/ungoogled/ungoogled_switches.cc',
+    'components/embedder_support/user_agent_utils.cc',
+    'content/browser/renderer_host/render_process_host_impl.cc',
+    'third_party/blink/common/device_memory/approximated_device_memory.cc',
+    'third_party/blink/renderer/core/dom/document.cc',
+    'third_party/blink/renderer/core/frame/navigator_concurrent_hardware.cc',
+    'third_party/blink/renderer/core/timezone/timezone_controller.cc',
+    'third_party/blink/renderer/modules/webgl/webgl2_rendering_context_base.cc',
+    'third_party/blink/renderer/modules/webgl/webgl_fingerprint.cc',
+    'third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc',
+    'third_party/blink/renderer/modules/webgpu/gpu.cc',
+    'third_party/blink/renderer/platform/fonts/font_cache.cc',
+    'third_party/blink/renderer/platform/graphics/static_bitmap_image.cc',
+)
+# Already compiled before the fix below, so left as they are to keep their objects
+_FINGERPRINT_COMPILED = ('ungoogled_switches.cc', 'render_process_host_impl.cc', 'approximated_device_memory.cc',
+                         'navigator_concurrent_hardware.cc', 'font_cache.cc')
+
+
+def _fix_resumed_tree():
+    """
+    A tree resumed from an older run still holds the first version of the patch,
+    where blink::switches hides the global switches namespace
+    """
+    for name in _FINGERPRINT_FILES:
+        if name.endswith(_FINGERPRINT_COMPILED):
+            continue
+        path = Path(name)
+        old = path.read_bytes()
+        new = re.sub(rb'(?<![:\w])switches::kFingerprint', b'::switches::kFingerprint', old)
+        if new != old:
+            path.write_bytes(new)
+            get_logger().info('Fixed %s', name)
+
+
 def main():
     """CLI Entrypoint"""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -363,7 +400,13 @@ def main():
 
     # Run ninja
     if args.ci:
-        _run_build_process_timeout(*ninja_commandline, timeout=4.5*60*60)
+        deadline = time.monotonic() + 4.5*60*60
+        _fix_resumed_tree()
+        # Compile the fingerprint files first and show all their errors at once
+        _run_build_process_timeout(
+            *ninja_commandline[:-3], '-k', '0', *('../../%s^' % name for name in _FINGERPRINT_FILES),
+            timeout=4.5*60*60)
+        _run_build_process_timeout(*ninja_commandline, timeout=max(60, deadline - time.monotonic()))
         # package
         os.chdir(_ROOT_DIR)
         subprocess.run([sys.executable, 'package.py', '--cpu-arch', '32bit' if args.x86 else 'arm' if args.arm else '64bit'])

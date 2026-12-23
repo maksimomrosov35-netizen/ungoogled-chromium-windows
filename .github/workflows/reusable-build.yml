@@ -14,6 +14,11 @@ on:
         type: boolean
         required: false
         default: false
+      resume-run:
+        description: Id of an earlier run whose build-artifact to continue from
+        type: string
+        required: false
+        default: ''
 
 jobs:
   build-1:
@@ -29,9 +34,12 @@ jobs:
       - name: Run Stage
         id: stage
         uses: ./.github/actions/stage
+        env:
+          RESUME_RUN: ${{ inputs.resume-run }}
+          RESUME_TOKEN: ${{ github.token }}
         with:
           finished: false
-          from_artifact: false
+          from_artifact: ${{ inputs.resume-run != '' }}
           x86: ${{ inputs.x86 }}
           arm: ${{ inputs.arm }}
     outputs:

@@ -11,7 +11,7 @@ index 4fcfc89..e205df5 100644
      "//components/version_info",
      "//net",
 diff --git a/components/embedder_support/user_agent_utils.cc b/components/embedder_support/user_agent_utils.cc
-index 5606089..59ac67d 100644
+index 5606089..f65038e 100644
 --- a/components/embedder_support/user_agent_utils.cc
 +++ b/components/embedder_support/user_agent_utils.cc
 @@ -26,6 +26,7 @@
@@ -27,9 +27,9 @@ index 5606089..59ac67d 100644
            : major_version;
  
 +  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
-+          switches::kFingerprintBrand)) {
++          ::switches::kFingerprintBrand)) {
 +    brand = base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
-+        switches::kFingerprintBrand);
++        ::switches::kFingerprintBrand);
 +  }
 +
    return GenerateBrandVersionList(major_version_number, brand, brand_version,
@@ -40,9 +40,9 @@ index 5606089..59ac67d 100644
  
  std::string GetPlatformVersion() {
 +  const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
-+  if (command_line->HasSwitch(switches::kFingerprintPlatformVersion)) {
++  if (command_line->HasSwitch(::switches::kFingerprintPlatformVersion)) {
 +    return command_line->GetSwitchValueASCII(
-+        switches::kFingerprintPlatformVersion);
++        ::switches::kFingerprintPlatformVersion);
 +  }
  #if BUILDFLAG(IS_ANDROID)
    // For Android XR or desktop form factors, report a non-empty platform
@@ -2295,7 +2295,7 @@ index 7fd53eb..6a27033 100644
  }
  
 diff --git a/third_party/blink/renderer/core/dom/document.cc b/third_party/blink/renderer/core/dom/document.cc
-index 8fb54ca..391cf35 100644
+index 8fb54ca..a916bd4 100644
 --- a/third_party/blink/renderer/core/dom/document.cc
 +++ b/third_party/blink/renderer/core/dom/document.cc
 @@ -36,6 +36,7 @@
@@ -2323,7 +2323,7 @@ index 8fb54ca..391cf35 100644
 -    noise_factor_y_ = 1 + (base::RandDouble() - 0.5) * 0.000003;
 +    const std::string seed =
 +        base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
-+            switches::kFingerprint);
++            ::switches::kFingerprint);
 +    noise_factor_x_ =
 +        1 + ungoogled::fingerprint::NoiseUnit(seed, "rect_x") * 0.000003;
 +    noise_factor_y_ =
@@ -2359,7 +2359,7 @@ index f5c0db2..c589301 100644
  }
  
 diff --git a/third_party/blink/renderer/core/timezone/timezone_controller.cc b/third_party/blink/renderer/core/timezone/timezone_controller.cc
-index 270c78b..6b54445 100644
+index 270c78b..d7e23a7 100644
 --- a/third_party/blink/renderer/core/timezone/timezone_controller.cc
 +++ b/third_party/blink/renderer/core/timezone/timezone_controller.cc
 @@ -6,6 +6,7 @@
@@ -2378,7 +2378,7 @@ index 270c78b..6b54445 100644
 +String GetFingerprintTimezoneId() {
 +  const std::string id =
 +      base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
-+          switches::kFingerprintTimezone);
++          ::switches::kFingerprintTimezone);
 +  if (id.empty()) {
 +    return String();
 +  }
@@ -2462,7 +2462,7 @@ index e1a2649..95567d8 100644
        return WebGLAny(
 diff --git a/third_party/blink/renderer/modules/webgl/webgl_fingerprint.cc b/third_party/blink/renderer/modules/webgl/webgl_fingerprint.cc
 new file mode 100644
-index 0000000..5e90008
+index 0000000..e0c01ff
 --- /dev/null
 +++ b/third_party/blink/renderer/modules/webgl/webgl_fingerprint.cc
 @@ -0,0 +1,168 @@
@@ -2496,7 +2496,7 @@ index 0000000..5e90008
 +  unsigned index = 0;
 +  if (!base::StringToUint(
 +          base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
-+              switches::kFingerprintGpu),
++              ::switches::kFingerprintGpu),
 +          &index)) {
 +    return nullptr;
 +  }
@@ -2810,7 +2810,7 @@ index 5ab8a94..fdb32f0 100644
  }
  
 diff --git a/third_party/blink/renderer/modules/webgpu/gpu.cc b/third_party/blink/renderer/modules/webgpu/gpu.cc
-index 74daeb1..da9bdfd 100644
+index 74daeb1..dc74c64 100644
 --- a/third_party/blink/renderer/modules/webgpu/gpu.cc
 +++ b/third_party/blink/renderer/modules/webgpu/gpu.cc
 @@ -6,10 +6,12 @@
@@ -2831,7 +2831,7 @@ index 74daeb1..da9bdfd 100644
            script_state);
    auto promise = resolver->Promise();
 +  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
-+          switches::kFingerprintGpu)) {
++          ::switches::kFingerprintGpu)) {
 +    // A null adapter is the normal answer on computers without WebGPU support.
 +    resolver->Resolve(static_cast<GPUAdapter*>(nullptr));
 +    return promise;
@@ -2997,7 +2997,7 @@ index 36cc5f5..2f9529d 100644
        this, font_description, creation_params, alternate_font_name);
  }
 diff --git a/third_party/blink/renderer/platform/graphics/static_bitmap_image.cc b/third_party/blink/renderer/platform/graphics/static_bitmap_image.cc
-index d5473cf..9e58027 100644
+index d5473cf..ff210a1 100644
 --- a/third_party/blink/renderer/platform/graphics/static_bitmap_image.cc
 +++ b/third_party/blink/renderer/platform/graphics/static_bitmap_image.cc
 @@ -4,9 +4,17 @@
@@ -3039,7 +3039,7 @@ index d5473cf..9e58027 100644
 +                                                   const SkImageInfo& info) {
 +  const std::string seed =
 +      base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
-+          switches::kFingerprint);
++          ::switches::kFingerprint);
 +  const bool is_bgra = info.colorType() == kBGRA_8888_SkColorType;
 +  if (!addr || seed.empty() || info.width() < 16 || info.height() < 16 ||
 +      (!is_bgra && info.colorType() != kRGBA_8888_SkColorType)) {
